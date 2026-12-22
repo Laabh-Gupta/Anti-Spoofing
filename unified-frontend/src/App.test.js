@@ -47,3 +47,27 @@ test('sends the selected file as multipart form data', async () => {
   expect(global.fetch.mock.calls[0][0]).toEqual('/predict/');
   expect(global.fetch.mock.calls[0][1].body.get('file').name).toBe('essay.txt');
 });
+
+test('link selection requests video and presents frames without a fabricated overall score', async () => {
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({
+    filename: 'media.example.org.mp4', kind: 'video', coverage: '5 s video', audio: null,
+    audio_reason: 'No audio track.',
+    visual: { model: 'Smaug', coverage: '2 sampled frames', verdict: 'inconclusive',
+      samples: [{ seconds: .5, verdict: 'authentic', ai_score: .04 },
+        { seconds: 4.5, verdict: 'inconclusive', ai_score: .48 }] },
+  }) });
+  render(<App />);
+  fireEvent.click(screen.getByText('Link'));
+  fireEvent.click(screen.getByRole('button', { name: 'Video' }));
+  const url = 'https://example.org/story';
+  fireEvent.change(screen.getByLabelText('Public link'), { target: { value: url } });
+  fireEvent.click(button());
+  expect(await screen.findByText('Video analysis')).toBeInTheDocument();
+  expect(screen.getByText('No audio track.')).toBeInTheDocument();
+  expect(screen.getByText('media.example.org')).toBeInTheDocument();
+  expect(screen.getByText('4%')).toBeInTheDocument();
+  expect(screen.queryByText('48%')).not.toBeInTheDocument();
+  expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ url, target: 'video' });
+  fireEvent.click(screen.getByRole('button', { name: 'Image' }));
+  expect(screen.queryByText('Video analysis')).not.toBeInTheDocument();
+});

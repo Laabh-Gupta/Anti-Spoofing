@@ -23,6 +23,7 @@ from links import MAX_BYTES, fetch_public_url
 from core import checkpoint
 from main import EXTENSIONS, classify
 from prepare_models import MODELS, prepare
+from video import score_frames
 
 
 def run_image(filename, data):
@@ -37,11 +38,23 @@ def cpu_image():
     return DETECTORS["image"].smaug.load(MODELS / "smaug", "cpu")
 
 
+def run_frames(frames):
+    return score_frames(frames)
+
+
+def check_frames(frames):
+    try:
+        return run_frames(frames)
+    except GPU_LIMITS:
+        return score_frames(frames, loader=cpu_image)
+
+
 if HOSTED:
     prepare()
     for detector in DETECTORS.values():
         detector.get_model()
     run_image = spaces.GPU(duration=15)(run_image)
+    run_frames = spaces.GPU(duration=25)(run_frames)
 
 
 def check(mode, content, filename=""):
@@ -51,10 +64,10 @@ def check(mode, content, filename=""):
             if len(content) > MAX_CHARACTERS:
                 raise HTTPException(413, "Use up to 40,000 characters.")
             name, data = "Pasted text.txt", content.encode("utf-8")
-        elif mode == "link":
+        elif mode in ("link", "link-text", "link-image", "link-voice", "link-video"):
             if len(content) > 2048:
                 raise HTTPException(400, "Use a shorter public link.")
-            name, data = asyncio.run(fetch_public_url(content))
+            name, data = asyncio.run(fetch_public_url(content, mode.partition("-")[2] or "auto"))
         elif mode == "file":
             if len(content) > 4 * ((MAX_BYTES + 2) // 3):
                 raise HTTPException(413, "Use a file up to 12 MB.")
@@ -62,7 +75,10 @@ def check(mode, content, filename=""):
             data = base64.b64decode(content, validate=True)
         else:
             raise HTTPException(400, "Choose file, paste or link.")
-        if Path(name).suffix.lower().lstrip(".") in EXTENSIONS["image"]:
+        ext = Path(name).suffix.lower().lstrip(".")
+        if ext in EXTENSIONS["video"]:
+            return classify(name, data, expected="video", frame_scorer=check_frames)
+        if ext in EXTENSIONS["image"]:
             try:
                 return run_image(name, data)
             except GPU_LIMITS:
@@ -70,7 +86,7 @@ def check(mode, content, filename=""):
                 if not data or len(data) > MAX_BYTES:
                     return {"error": "Choose a nonempty image up to 12 MB."}
                 return {"filename": name, **DETECTORS["image"].predict(name, data, loader=cpu_image)}
-        return classify(name, data, link=mode == "link")
+        return classify(name, data, link=mode.startswith("link"))
     except HTTPException as exc:
         return {"error": exc.detail}
     except (binascii.Error, ValueError):
@@ -79,9 +95,10 @@ def check(mode, content, filename=""):
 
 with gr.Blocks(title="Trace · AI content detector", analytics_enabled=False) as demo:
     gr.Markdown("# Trace\nCheck English prose or a public HTTPS link. Scores cannot prove authorship. "
-                "Use the [Trace project](https://github.com/Laabh-Gupta/Anti-Spoofing) for the file upload interface. "
+                "Use [Trace](https://anti-spoofing.netlify.app/) for file uploads and separate video and speech results. "
                 "Submitted content is processed on this public Space. Avoid sensitive data.")
-    mode = gr.Radio(["paste", "link", "file"], value="paste", label="Input")
+    mode = gr.Radio(["paste", "link", "link-text", "link-image", "link-voice", "link-video", "file"],
+                    value="paste", label="Input")
     content = gr.Textbox(label="English text, HTTPS link or base64 file", lines=5)
     filename = gr.Textbox(label="File name with extension (files only)", value="")
     submit = gr.Button("Analyze content")

@@ -45,7 +45,7 @@ def test_windows_cover_whole_recording():
 def test_invalid_input_precedes_loading(monkeypatch):
     for module in inference.DETECTORS.values():
         monkeypatch.setattr(module, "get_model", lambda: pytest.fail("model loaded"))
-    assert upload("movie.mp4", b"data").status_code == 415
+    assert upload("movie.mp4", b"data").status_code == 422
     assert upload("file.txt", b"x", "/predict/voice").status_code == 415
     assert upload("file.png", b"bad").status_code == 422
     assert upload("file.mp3", b"bad").status_code == 422

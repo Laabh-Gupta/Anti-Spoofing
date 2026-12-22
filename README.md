@@ -2,7 +2,7 @@
 
 [Open Trace](https://anti-spoofing.netlify.app/) · [Public backend](https://huggingface.co/spaces/LaabhGupta/trace-anti-spoofing) · [Model comparisons and training results](EVALUATION.md)
 
-Check an image, speech recording or English passage for signs of AI generation. Upload one file, paste text or supply a public HTTPS link. Video is outside the current scope.
+Check an image, speech recording, video or English passage for signs of AI generation. Upload one file, paste text or supply a public HTTPS link. Video checks show two separate results for sampled frames and speech.
 
 **Privacy** The Netlify app sends submitted content to a public Hugging Face Space. Use the local version below for private material. Local inference requires no API keys, cloud account or subscription.
 
@@ -38,9 +38,22 @@ When CUDA and bfloat16 are available the app uses the GPU. To force the CPU, set
 | Image | Still JPG, PNG, BMP or WebP. 32 pixels minimum per side, up to 48 megapixels and 12:1 aspect ratio. [Smaug](https://huggingface.co/abacusai/Smaug-AI-Image-Detector) checks three crops and averages their logits. |
 | Voice | Mono or stereo WAV, MP3 or FLAC, 1–180 seconds. The included compact CNN averages overlapping or adjacent two-second windows, skips silence and repeats very short clips to fill a window. Use speech only. |
 | Text | Paste English prose or upload UTF-8 TXT, DOCX paragraphs or an unlocked, text-based PDF up to 50 pages. No OCR. [DistilBERT](https://huggingface.co/LaabhGupta/Text-Anti-Spoofing) checks up to 32 sections of 254 content tokens each. Limit 40,000 characters, minimum 20 words. |
-| Link | Public HTTPS direct files or static article paragraphs. Page extraction prefers article or main elements and ignores navigation and scripts. No login, video, redirects, JavaScript rendering or social-media extraction. HTML is limited to 2 MiB. |
+| Video | MP4, M4V, MOV or WebM with one video track. Up to 60 seconds and 1080p, with at most 3,601 frames. H.264 with AAC is recommended. Up to five frames are checked with Smaug and the first audio track goes to the speech model if decodable. |
+| Link | Public HTTPS direct files, article paragraphs and static embedded images, audio or videos. HTML is limited to 2 MiB. |
 
-The file limit is 12 MiB. For links, the destination website sees a request from the server running Trace. Only public IPv4 addresses on HTTPS port 443 are supported. The client connects to the resolved address and preserves the hostname for [TLS verification](https://www.python-httpx.org/advanced/extensions/#sni_hostname). Redirects, compressed HTTP bodies and private addresses are rejected. The app does not maintain an upload history. Local multipart parsing may temporarily spool files to disk. The hosted service uses a third-party queue. Keep private data out of the public demo, including login URLs and signed file links.
+### Choose what a link checks
+
+**Auto** detects the type of a direct file. For a page with at least 20 words of paragraph text, it checks the article. Otherwise it looks for an embedded video, audio recording or image, in that order. Use **Text**, **Image**, **Audio** or **Video** to select one type on a mixed page. The result identifies the type and final host. The page selector checks the first matching static source or matching Open Graph metadata. For an exact asset, paste its direct link.
+
+Pages requiring JavaScript, sign-in, streaming manifests or platform-specific players may not expose a direct file. Some hosts block server downloads. Upload the content if you have permission.
+
+### Read a video result
+
+Each timestamp reports an image model signal or an uncertain result. The audio model checks for synthetic speech. Ignore it for music, sound effects and other non-speech audio. Missing, too short, unsupported or silent tracks have no speech score. There is no combined probability. A clip may contain genuine footage with generated narration or the reverse. This experimental check can miss edits between samples, motion artifacts and lip-sync manipulation. See [evaluation limits](EVALUATION.md#video).
+
+[PyAV](https://pyav.org/docs/stable/) decodes the clip from memory in a time-limited subprocess. Update dependencies with `python -m pip install -r unified-backend/requirements.txt` in the activated environment when upgrading an existing checkout. Restart the local server after backend changes.
+
+The file limit is 12 MiB. For links, the destination website sees a request from the server running Trace. Only public IPv4 addresses on HTTPS port 443 are supported. The client connects to the resolved address and preserves the hostname for [TLS verification](https://www.python-httpx.org/advanced/extensions/#sni_hostname). Each redirect and embedded source is checked independently. Up to three HTTPS redirects per resource and bounded gzip responses are supported. Private destinations are rejected. The app does not maintain an upload history. Local multipart parsing may temporarily spool files to disk. The hosted service uses a third-party queue. Keep private data out of the public demo, including login URLs and signed file links.
 
 ## Interpret results
 
@@ -52,7 +65,7 @@ The UI returns **Inconclusive** for scores strictly between 0.30 and 0.70, stron
 
 The existing [Netlify project](https://anti-spoofing.netlify.app/) builds `unified-frontend` from the main branch using [netlify.toml](netlify.toml). The public build uses `REACT_APP_SPACE_URL` to call the [Trace Space](https://huggingface.co/spaces/LaabhGupta/trace-anti-spoofing). The frontend submits a job to `POST /gradio_api/call/analyze` and reads the completion from the matching event ID. See the [Space contract](unified-backend/SPACE.md). Do not put credentials in React environment variables. No private API key is required to analyze a submission.
 
-The Space runs speech and text on CPU. It requests [ZeroGPU](https://huggingface.co/docs/hub/spaces-zerogpu) for images and falls back to CPU if the GPU quota is exhausted. The shared service may sleep, queue requests or reach capacity. It is a free public demo with no availability guarantee. Local inference remains available offline once the weights are ready.
+The Space runs speech and text on CPU. It requests [ZeroGPU](https://huggingface.co/docs/hub/spaces-zerogpu) for images and batches of video frames and falls back to CPU if the GPU quota is exhausted. The shared service may sleep, queue requests or reach capacity. It is a free public demo with no availability guarantee. Local inference remains available offline once the weights are ready.
 
 To release a backend change, the Space owner signs in with `hf auth login` and runs `python unified-backend/publish_space.py` from the activated environment. This publishes an explicit list of files and checks the target account and free hardware. GitHub pushes update the Netlify frontend separately. For local adapter testing install `gradio==6.34.0`, stage weights and run `python unified-backend/space_app.py`. Hugging Face supplies the spaces library in the hosted environment.
 
@@ -70,7 +83,7 @@ The unified checkout includes its own detector code and voice checkpoint. Change
 ## Development
 
 - The active app is in `unified-backend` and `unified-frontend`. The older `separated-backend` directory is archival. For local FastAPI development, the React client uses port 8000 and local production builds use the same origin. Override the REST base URL with `REACT_APP_API_URL` at build time.
-- API docs are at [/docs](http://127.0.0.1:8000/docs). File uploads use multipart field `file` at `POST /predict/` or `/predict/{image,voice,text}`. Send JSON with `text` to `/predict/paste` or `url` to `/predict/link`. Use `verdict` and `reason` for display. Legacy `predicted_class` and `confidence` fields reflect the raw winning class even on inconclusive inputs.
+- API docs are at [/docs](http://127.0.0.1:8000/docs). File uploads use multipart field `file` at `POST /predict/` or `/predict/{image,voice,text,video}`. Send JSON with `text` to `/predict/paste` or `url` to `/predict/link`. The optional link field `target` accepts `auto`, `text`, `image`, `voice` (alias `audio`) or `video`. For video read `visual.samples`, `audio` and `audio_reason`. For individual checks use `verdict` and `reason` for display. Legacy `predicted_class` and `confidence` fields reflect the raw winning class even on inconclusive inputs.
 - Run backend tests with `.\.venv\Scripts\python.exe -m pytest -q unified-backend`. The checkpoint integration test requires staged models.
 - Run frontend tests with `npm.cmd --prefix unified-frontend test -- --watchAll=false --runInBand`.
 - [EVALUATION.md](EVALUATION.md) contains the local training commands, held-out comparisons, external data samples and priorities for the next experiments.

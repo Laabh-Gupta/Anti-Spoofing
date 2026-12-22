@@ -38,3 +38,12 @@ test('a failed queue event cannot turn into a verdict', async () => {
     .mockResolvedValueOnce({ ok: true, text: async () => 'event: error\ndata: null\n\n' });
   await expect(analyze('paste', null, 'a passage')).rejects.toThrow('busy or unavailable');
 });
+
+test('sends an explicit hosted link target and accepts separate tracks', async () => {
+  const { analyze } = require('./router');
+  const video = { kind: 'video', visual: { samples: [{ seconds: 1 }] }, audio: null };
+  queue(video);
+  const url = 'https://example.org/page';
+  expect(await analyze('link', null, '', url, undefined, 'video')).toEqual(video);
+  expect(JSON.parse(global.fetch.mock.calls[0][1].body).data).toEqual(['link-video', url, '']);
+});

@@ -15,12 +15,13 @@ function encode(file) {
   });
 }
 
-async function queuedAnalysis(mode, file, text, url, signal) {
+async function queuedAnalysis(mode, file, text, url, signal, target) {
   const endpoint = space + '/gradio_api/call/analyze';
   const content = mode === 'file' ? await encode(file) : (mode === 'paste' ? text : url).trim();
+  const action = mode === 'link' && target !== 'auto' ? 'link-' + target : mode;
   const response = await fetch(endpoint, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-    body: JSON.stringify({ data: [mode, content, mode === 'file' ? file.name : ''] }),
+    body: JSON.stringify({ data: [action, content, mode === 'file' ? file.name : ''] }),
   });
   if (!response.ok) throw new Error(response.status === 413 ? 'Try a smaller file.' : unavailable);
   const { event_id: id } = await response.json();
@@ -33,13 +34,14 @@ async function queuedAnalysis(mode, file, text, url, signal) {
     const line = block.match(/^data: *(.*)$/m);
     const result = line && JSON.parse(line[1])?.[0];
     if (result?.error) throw new Error(result.error);
+    if (result?.kind === 'video' && result.visual?.samples?.length) return result;
     if (result?.verdict && Number.isFinite(result.ai_score)) return result;
   }
   throw new Error(unavailable);
 }
 
-export async function analyze(mode, file, text, url, signal) {
-  if (hosted) return queuedAnalysis(mode, file, text, url, signal);
+export async function analyze(mode, file, text, url, signal, target = 'auto') {
+  if (hosted) return queuedAnalysis(mode, file, text, url, signal, target);
   let path, body, headers;
   if (mode === 'file') {
     path = '/predict/';
@@ -48,7 +50,7 @@ export async function analyze(mode, file, text, url, signal) {
   } else {
     path = mode === 'paste' ? '/predict/paste' : '/predict/link';
     headers = { 'Content-Type': 'application/json' };
-    body = JSON.stringify(mode === 'paste' ? { text: text.trim() } : { url: url.trim() });
+    body = JSON.stringify(mode === 'paste' ? { text: text.trim() } : { url: url.trim(), target });
   }
   const response = await fetch(base + path, { method: 'POST', headers, body, signal });
   const data = await response.json();

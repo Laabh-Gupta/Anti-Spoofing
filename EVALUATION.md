@@ -67,6 +67,14 @@ After setup, the following commands retrieve only a sample of each dataset plus 
 .\.venv\Scripts\python.exe unified-backend/benchmark.py smaug
 ```
 
+## Video
+
+Trace reuses the two existing classifiers. The decoder samples frames near 10%, 30%, 50%, 70% and 90% of the timestamp span, skipping duplicate selections. Each frame goes through the image model's three-crop check. Uncertain frames or conflicting frame verdicts make the visual summary inconclusive. The first audio track is resampled to mono at 16 kHz for separate analysis. The service has no speech activity detector, so only interpret the audio score for spoken content.
+
+The automated checks use locally encoded MP4 and WebM samples, including missing or silent audio, plus malformed and overlong inputs. They test decoding, timestamp selection, model routing and reporting. **Video accuracy has not been measured.** The image and speech test figures above cannot be applied to whole videos. The system has no temporal model or lip-sync detector. Very short edits can fall between samples.
+
+For a video benchmark, keep sources and generators separate across splits, match compression and measure four groups independently — original clips, synthetic visuals, synthetic speech and fully generated clips. Include music and silent clips to measure how often speech results would be misleading.
+
 ## Next experiments
 
 1. Match audio codec, duration, bandwidth and loudness across classes. In the original training data, 23,678 of 26,941 fake files were MP3s and every real file was a WAV. Hold out speakers and synthesis systems. Compare cached frozen speech embeddings and a small classifier, as explored in [Interspeech 2024](https://www.isca-archive.org/interspeech_2024/pascu24_interspeech.pdf).
