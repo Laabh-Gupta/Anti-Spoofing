@@ -77,21 +77,26 @@ class ViTModel(nn.Module):
         return self.vit(x)
 
 
-def preprocess_image(file_path_or_bytes):
-    """Load an image (path or raw bytes) and convert it into the normalized tensor the models expect.
-    Returns a tensor of shape (1, 3, 224, 224), ready to feed to any of the three models.
-    """
+def read_image(file_path_or_bytes):
+    """Validate before expanding to RGB."""
     if isinstance(file_path_or_bytes, (bytes, bytearray)):
         import io
         image = Image.open(io.BytesIO(file_path_or_bytes))
     else:
         image = Image.open(file_path_or_bytes)
 
-    if image.mode != "RGB":
-        image = image.convert("RGB")
+    with image:
+        if image.format not in {"JPEG", "PNG", "BMP", "WEBP"} or getattr(image, "is_animated", False):
+            raise ValueError("Unsupported image format")
+        if image.width * image.height > 48_000_000 or min(image.size) < 32:
+            raise ValueError("Unsupported image dimensions")
+        if image.width * image.height > 20_000_000:
+            image.draft("RGB", (1600, 1600))
+        return image.convert("RGB")
 
-    tensor = _transform(image)
-    return tensor.unsqueeze(0)  # add batch dimension
+
+def preprocess_image(file_path_or_bytes):
+    return _transform(read_image(file_path_or_bytes)).unsqueeze(0)
 
 
 def load_model(architecture, weights_path, device="cpu"):
@@ -100,7 +105,7 @@ def load_model(architecture, weights_path, device="cpu"):
     if architecture not in archs:
         raise ValueError(f"architecture must be one of {list(archs.keys())}")
     model = archs[architecture]()
-    model.load_state_dict(torch.load(weights_path, map_location=device))
+    model.load_state_dict(torch.load(weights_path, map_location=device, weights_only=True))
     model.to(device)
     model.eval()
     return model

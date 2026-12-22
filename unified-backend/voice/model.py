@@ -13,7 +13,7 @@ Preprocessing pipeline (must match at inference time):
 
 import torch
 import torch.nn as nn
-import torchaudio
+from .audio import decode, windows
 import torchaudio.transforms as T
 import torchvision.models as models
 import torchvision.transforms as TV
@@ -69,7 +69,7 @@ class DeeperCNN(nn.Module):
 class ViTModel(nn.Module):
     def __init__(self, num_classes=2):
         super().__init__()
-        self.vit = models.vit_b_16(weights=models.ViT_B_16_Weights.DEFAULT)
+        self.vit = models.vit_b_16(weights=None)
         original_conv = self.vit.conv_proj
         self.vit.conv_proj = nn.Conv2d(1, 768, kernel_size=(16, 16), stride=(16, 16))
         self.vit.conv_proj.weight.data = original_conv.weight.data.mean(dim=1, keepdim=True)
@@ -90,20 +90,7 @@ def preprocess_audio(file_path):
     """Load an audio file and convert it into the mel spectrogram tensor the models expect.
     Returns a tensor of shape (1, 1, N_MELS, time_frames), ready to feed to any of the three models.
     """
-    waveform, sample_rate = torchaudio.load(file_path)
-
-    if sample_rate != TARGET_SAMPLE_RATE:
-        resampler = T.Resample(orig_freq=sample_rate, new_freq=TARGET_SAMPLE_RATE)
-        waveform = resampler(waveform)
-
-    if waveform.shape[0] > 1:
-        waveform = torch.mean(waveform, dim=0, keepdim=True)
-
-    if waveform.shape[1] > TARGET_LEN:
-        waveform = waveform[:, :TARGET_LEN]
-    else:
-        waveform = torch.nn.functional.pad(waveform, (0, TARGET_LEN - waveform.shape[1]))
-
+    waveform = windows(decode(file_path), TARGET_LEN_SECS)[:1]
     spectrogram = _mel_spectrogram_transform(waveform)
     return spectrogram.unsqueeze(0)  # add batch dimension
 
@@ -114,7 +101,7 @@ def load_model(architecture, weights_path, device="cpu"):
     if architecture not in archs:
         raise ValueError(f"architecture must be one of {list(archs.keys())}")
     model = archs[architecture]()
-    model.load_state_dict(torch.load(weights_path, map_location=device))
+    model.load_state_dict(torch.load(weights_path, map_location=device, weights_only=True))
     model.to(device)
     model.eval()
     return model

@@ -1,13 +1,14 @@
-fastapi
-uvicorn
-python-multipart
-huggingface_hub
-transformers==4.41.2
-packaging>=23.2
-numpy<2
-python-docx
-pypdf
-pillow
-torch==2.2.0 --index-url https://download.pytorch.org/whl/cpu
-torchvision==0.17.0 --index-url https://download.pytorch.org/whl/cpu
-torchaudio==2.2.0 --index-url https://download.pytorch.org/whl/cpu
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+python-multipart>=0.0.20
+transformers==5.27.1
+sentence-transformers==6.3.0
+python-docx>=1.1,<2
+pypdf>=6,<8
+pillow>=11
+soundfile>=0.13,<1
+beautifulsoup4>=4.13,<5
+httpx>=0.28,<1
+torch==2.8.0
+torchvision==0.23.0
+torchaudio==2.8.0

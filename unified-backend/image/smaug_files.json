@@ -1,0 +1,16 @@
+{
+  "1_Pooling/config.json": "8759bdf7c77efc7df7723f64856a593c8943b71ee38baf2a88771fbaf78438f9",
+  "2_Normalize/config.json": "cdb09dfca347a56aa2d691744e38d5ad3c7cbc2834e7181272b9a15328b82524",
+  "3_Dense/config.json": "9a8e63111293722eaf7addb6c409ed4eb02a6dc1ef5ab8ef2e0b10c64e9884f5",
+  "3_Dense/model.safetensors": "b09918c3838ef3b9dbd7057b0a8d382eced8fa06363ed62a5f60abe65cc65809",
+  "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+  "chat_template.jinja": "4b852efc0b9960283e735363331e6f325b33bc74bdbaa076f595bc4e9b94d85e",
+  "config.json": "ffc45049b25de336c1a1fbcf1e0d33e22b4e27029ac6c6828796f526ea314f94",
+  "config_sentence_transformers.json": "a4e4dc2e81bc436135b6318c96b3d937a82e96da066fa34ab9993dbe155bf2d2",
+  "modules.json": "6c6d5d37d92be385f64363f97b94d12e59ed4ee41858e0dd432fc19dd283fe00",
+  "processor_config.json": "5bce6851e8be949925e1d2e9b9687738e5ef5dc4553927ccd38fdfb181dad732",
+  "sentence_bert_config.json": "b1bcd9f2dce3ae863b359e87d0710b5dbc3314a59ecb4e2f97c7778fc8e4b228",
+  "tokenizer_config.json": "fd4bc42eca490af2f3ab7e1e22cdef97a8c5a2354146d5700d5d55ecf70f1de5",
+  "tokenizer.json": "4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4",
+  "model.safetensors": "c5ae3fac7470126f25d2dca2386d8728f7c828fae53e8ac9eb006937821ea006"
+}

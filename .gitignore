@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.zip
+.env
+.env.*
+!.env.example
+unified-frontend-src/
+models/
+runs/
+*.log
+.netlify/
